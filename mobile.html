@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Scanner Móvil - Plickers Kahoot</title>
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .container {
+            max-width: 100%;
+            padding: 20px;
+        }
+
+        .header {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 20px;
+            border-radius: 20px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .header h1 {
+            color: #667eea;
+            font-size: 28px;
+            margin-bottom: 10px;
+            font-weight: 700;
+        }
+
+        .status {
+            display: inline-block;
+            padding: 8px 20px;
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            color: white;
+            border-radius: 20px;
+            font-weight: 600;
+            font-size: 14px;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                transform: scale(1);
+            }
+
+            50% {
+                transform: scale(1.05);
+            }
+        }
+
+        .scanner-container {
+            background: white;
+            border-radius: 20px;
+            padding: 20px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            margin-bottom: 20px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        #reader {
+            width: 100%;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            flex: 1;
+            min-width: 120px;
+            padding: 15px 25px;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            color: white;
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, #eb3349 0%, #f45c43 100%);
+            color: white;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .results {
+            background: white;
+            border-radius: 20px;
+            padding: 20px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            margin-bottom: 20px;
+        }
+
+        .results h2 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 22px;
+        }
+
+        .answer-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            border-radius: 12px;
+            margin-bottom: 10px;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(-20px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        .answer-item .student {
+            font-weight: 600;
+            color: #333;
+            font-size: 16px;
+        }
+
+        .answer-item .answer {
+            display: inline-block;
+            padding: 8px 16px;
+            background: white;
+            border-radius: 8px;
+            font-weight: 700;
+            font-size: 18px;
+            min-width: 50px;
+            text-align: center;
+        }
+
+        .answer-A {
+            color: #e74c3c;
+            border: 2px solid #e74c3c;
+        }
+
+        .answer-B {
+            color: #3498db;
+            border: 2px solid #3498db;
+        }
+
+        .answer-C {
+            color: #f39c12;
+            border: 2px solid #f39c12;
+        }
+
+        .answer-D {
+            color: #2ecc71;
+            border: 2px solid #2ecc71;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            text-align: center;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+
+        .stat-card .number {
+            font-size: 36px;
+            font-weight: 700;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .stat-card .label {
+            color: #666;
+            font-size: 14px;
+            margin-top: 5px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: white;
+            padding: 15px 25px;
+            border-radius: 12px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+            display: none;
+            z-index: 1000;
+            animation: slideInRight 0.3s ease;
+        }
+
+        @keyframes slideInRight {
+            from {
+                opacity: 0;
+                transform: translateX(100px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        .notification.show {
+            display: block;
+        }
+
+        .notification.success {
+            border-left: 4px solid #2ecc71;
+        }
+
+        .notification.error {
+            border-left: 4px solid #e74c3c;
+        }
+
+        .scan-overlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 80%;
+            height: 80%;
+            border: 3px dashed #667eea;
+            border-radius: 15px;
+            pointer-events: none;
+            animation: scanPulse 2s infinite;
+        }
+
+        @keyframes scanPulse {
+
+            0%,
+            100% {
+                opacity: 0.5;
+            }
+
+            50% {
+                opacity: 1;
+            }
+        }
+
+        .question-display {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 20px;
+            margin-bottom: 20px;
+            text-align: center;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+        }
+
+        .question-display h3 {
+            font-size: 24px;
+            margin-bottom: 15px;
+        }
+
+        .question-display .options {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .question-display .option {
+            background: rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(10px);
+            padding: 15px;
+            border-radius: 12px;
+            font-size: 18px;
+            font-weight: 600;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📱 Scanner Móvil</h1>
+            <div class="status" id="status">Listo para escanear</div>
+        </div>
+
+        <div class="question-display" id="questionDisplay" style="display: none;">
+            <h3 id="questionText">Esperando pregunta...</h3>
+            <div class="options" id="optionsDisplay"></div>
+        </div>
+
+        <div class="scanner-container">
+            <div id="reader"></div>
+            <div class="scan-overlay"></div>
+            <div class="controls">
+                <button class="btn btn-success" id="startBtn" onclick="startScanning()">
+                    🎥 Iniciar Escaneo
+                </button>
+                <button class="btn btn-danger" id="stopBtn" onclick="stopScanning()" disabled>
+                    ⏹️ Detener
+                </button>
+                <button class="btn btn-primary" onclick="clearResults()">
+                    🗑️ Limpiar
+                </button>
+            </div>
+        </div>
+
+        <div class="stats">
+            <div class="stat-card">
+                <div class="number" id="totalScanned">0</div>
+                <div class="label">Escaneados</div>
+            </div>
+            <div class="stat-card">
+                <div class="number" id="uniqueStudents">0</div>
+                <div class="label">Estudiantes</div>
+            </div>
+        </div>
+
+        <div class="results">
+            <h2>📊 Respuestas Capturadas</h2>
+            <div id="answersList"></div>
+        </div>
+    </div>
+
+    <div class="notification" id="notification"></div>
+
+    <script>
+        // Inicializar Firebase
+        const firebaseConfig = {
+            databaseURL: "https://chatpro-23332-default-rtdb.asia-southeast1.firebasedatabase.app/"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+        const sessionRef = database.ref('plickers/session');
+        const answersRef = database.ref('plickers/answers');
+
+        let html5QrCode;
+        let answers = new Map(); // student_id -> answer
+        let isScanning = false;
+
+        // Conexión con la pantalla de proyección (usando Firebase)
+        const currentQuestion = {
+            text: "¿Cuál es la capital de Francia?",
+            options: {
+                A: "Londres",
+                B: "París",
+                C: "Madrid",
+                D: "Roma"
+            }
+        };
+
+        // Escuchar cambios en la pregunta actual desde Firebase
+        sessionRef.child('currentQuestion').on('value', (snapshot) => {
+            const question = snapshot.val();
+            if (question) {
+                currentQuestion.text = question.text || currentQuestion.text;
+                currentQuestion.options = question.options || currentQuestion.options;
+                updateQuestionDisplay();
+            }
+        });
+
+        function updateQuestionDisplay() {
+            const display = document.getElementById('questionDisplay');
+            const questionText = document.getElementById('questionText');
+            const optionsDisplay = document.getElementById('optionsDisplay');
+
+            questionText.textContent = currentQuestion.text;
+
+            optionsDisplay.innerHTML = '';
+            for (const [key, value] of Object.entries(currentQuestion.options)) {
+                const option = document.createElement('div');
+                option.className = 'option';
+                option.textContent = `${key}: ${value}`;
+                optionsDisplay.appendChild(option);
+            }
+
+            display.style.display = 'block';
+        }
+
+        async function startScanning() {
+            if (isScanning) return;
+
+            try {
+                html5QrCode = new Html5Qrcode("reader");
+
+                const config = {
+                    fps: 10,
+                    qrbox: { width: 250, height: 250 },
+                    aspectRatio: 1.0
+                };
+
+                await html5QrCode.start(
+                    { facingMode: "environment" },
+                    config,
+                    onScanSuccess,
+                    onScanError
+                );
+
+                isScanning = true;
+                document.getElementById('startBtn').disabled = true;
+                document.getElementById('stopBtn').disabled = false;
+                document.getElementById('status').textContent = '🔍 Escaneando...';
+
+                updateQuestionDisplay();
+                showNotification('Escaneo iniciado correctamente', 'success');
+
+            } catch (err) {
+                console.error('Error al iniciar escaneo:', err);
+                showNotification('Error al acceder a la cámara', 'error');
+            }
+        }
+
+        function stopScanning() {
+            if (!isScanning || !html5QrCode) return;
+
+            html5QrCode.stop().then(() => {
+                isScanning = false;
+                document.getElementById('startBtn').disabled = false;
+                document.getElementById('stopBtn').disabled = true;
+                document.getElementById('status').textContent = 'Escaneo detenido';
+                showNotification('Escaneo detenido', 'success');
+            });
+        }
+
+        function onScanSuccess(decodedText) {
+            try {
+                // Formato esperado: "STUDENT:S001|ANSWER:A"
+                const parts = decodedText.split('|');
+                const studentPart = parts[0].split(':')[1];
+                const answerPart = parts[1].split(':')[1];
+
+                if (studentPart && answerPart) {
+                    // Guardar respuesta localmente
+                    answers.set(studentPart, answerPart);
+
+                    // Enviar a Firebase
+                    answersRef.child(studentPart).set({
+                        answer: answerPart,
+                        timestamp: firebase.database.ServerValue.TIMESTAMP
+                    });
+
+                    // Actualizar UI
+                    updateAnswersList();
+                    updateStats();
+
+                    // Notificación
+                    showNotification(`✓ ${studentPart}: ${answerPart}`, 'success');
+                }
+            } catch (err) {
+                console.error('Error procesando código QR:', err);
+            }
+        }
+
+        function onScanError(error) {
+            // Ignorar errores de escaneo continuo
+        }
+
+        function updateAnswersList() {
+            const list = document.getElementById('answersList');
+            list.innerHTML = '';
+
+            // Ordenar por ID de estudiante
+            const sortedAnswers = Array.from(answers.entries()).sort((a, b) =>
+                a[0].localeCompare(b[0])
+            );
+
+            sortedAnswers.forEach(([student, answer]) => {
+                const item = document.createElement('div');
+                item.className = 'answer-item';
+                item.innerHTML = `
+                    <span class="student">${student}</span>
+                    <span class="answer answer-${answer}">${answer}</span>
+                `;
+                list.appendChild(item);
+            });
+        }
+
+        function updateStats() {
+            document.getElementById('totalScanned').textContent = answers.size;
+            document.getElementById('uniqueStudents').textContent = answers.size;
+        }
+
+        function clearResults() {
+            if (confirm('¿Deseas limpiar todas las respuestas?')) {
+                answers.clear();
+
+                // Limpiar en Firebase
+                answersRef.remove();
+
+                updateAnswersList();
+                updateStats();
+                showNotification('Respuestas limpiadas', 'success');
+            }
+        }
+
+        function showNotification(message, type) {
+            const notification = document.getElementById('notification');
+            notification.textContent = message;
+            notification.className = `notification ${type} show`;
+
+            setTimeout(() => {
+                notification.classList.remove('show');
+            }, 3000);
+        }
+
+        // Escuchar cambios en Firebase para sincronizar con otros dispositivos
+        answersRef.on('value', (snapshot) => {
+            const data = snapshot.val();
+            if (data) {
+                // Actualizar mapa local con datos de Firebase
+                const newAnswers = new Map();
+                Object.entries(data).forEach(([studentId, answerData]) => {
+                    newAnswers.set(studentId, answerData.answer);
+                });
+
+                // Solo actualizar si hay cambios
+                if (newAnswers.size !== answers.size ||
+                    Array.from(newAnswers.entries()).some(([k, v]) => answers.get(k) !== v)) {
+                    answers = newAnswers;
+                    updateAnswersList();
+                    updateStats();
+                }
+            } else {
+                // Firebase está vacío
+                if (answers.size > 0) {
+                    answers.clear();
+                    updateAnswersList();
+                    updateStats();
+                }
+            }
+        });
+
+        // Inicializar
+        updateQuestionDisplay();
+    </script>
+
+</body>
+
+</html>
