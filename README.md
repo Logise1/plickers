@@ -124,7 +124,8 @@ O usa el botón **"➕ Nueva Pregunta"** en la interfaz.
 ### Para usar las apps web:
 - Navegador moderno (Chrome, Firefox, Safari, Edge)
 - Para el móvil: acceso a cámara
-- Conexión en la misma red (o mismo navegador en diferentes pestañas)
+- **Sincronización en tiempo real con Firebase** (ya configurado, no requiere instalación)
+- El móvil y la pantalla pueden estar en dispositivos completamente diferentes
 
 ## 💡 Consejos
 

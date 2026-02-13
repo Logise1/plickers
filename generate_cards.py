@@ -35,19 +35,26 @@ def draw_card_side(c, x, y, size, student_id, answer, answer_letter):
     """
     Dibuja un lado de la tarjeta con el patrón QR y la letra de respuesta
     """
+    import tempfile
+    import os
+    
     # Generar QR code
     qr_img = generate_card_pattern(student_id, answer)
     
-    # Convertir PIL Image a formato que reportlab puede usar
-    img_buffer = io.BytesIO()
-    qr_img.save(img_buffer, format='PNG')
-    img_buffer.seek(0)
+    # Guardar temporalmente como archivo
+    with tempfile.NamedTemporaryFile(mode='wb', suffix='.png', delete=False) as tmp:
+        qr_img.save(tmp, format='PNG')
+        tmp_path = tmp.name
     
-    # Dibujar el QR code
-    qr_size = size * 0.6
-    qr_x = x + (size - qr_size) / 2
-    qr_y = y + (size - qr_size) / 2
-    c.drawImage(img_buffer, qr_x, qr_y, width=qr_size, height=qr_size)
+    try:
+        # Dibujar el QR code
+        qr_size = size * 0.6
+        qr_x = x + (size - qr_size) / 2
+        qr_y = y + (size - qr_size) / 2
+        c.drawImage(tmp_path, qr_x, qr_y, width=qr_size, height=qr_size)
+    finally:
+        # Limpiar archivo temporal
+        os.unlink(tmp_path)
     
     # Dibujar la letra en la esquina
     c.setFont("Helvetica-Bold", 36)
@@ -137,7 +144,7 @@ def generate_student_card(filename, student_id, student_name):
     c.circle(center_x, center_y, 0.3*cm, fill=1)
     
     c.save()
-    print(f"✓ Tarjeta generada: {filename}")
+    print(f"[OK] Tarjeta generada: {filename}")
 
 def generate_all_cards(num_students=30):
     """
@@ -153,10 +160,10 @@ def generate_all_cards(num_students=30):
         generate_student_card(filename, student_id, student_name)
     
     print("-" * 50)
-    print(f"✓ {num_students} tarjetas generadas exitosamente!")
+    print(f"[OK] {num_students} tarjetas generadas exitosamente!")
     print("\nAhora puedes:")
     print("1. Imprimir las tarjetas")
-    print("2. Abrir 'mobile.html' en tu teléfono para escanear")
+    print("2. Abrir 'mobile.html' en tu telefono para escanear")
     print("3. Abrir 'display.html' en el proyector para mostrar preguntas")
 
 if __name__ == "__main__":
